@@ -1,0 +1,11 @@
+#extensionsMenu .st-floor-jump-button {
+    width: 100%;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+#chat > .mes.st-floor-jump-highlight {
+    outline: 2px solid #e9aa43;
+    outline-offset: -2px;
+}

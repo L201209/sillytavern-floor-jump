@@ -2,6 +2,7 @@ import { showMoreMessages } from '../../../../script.js';
 
 const { eventSource, eventTypes } = SillyTavern.getContext();
 const highlightClass = 'st-floor-jump-highlight';
+const positionKey = 'st-floor-jump.position';
 let highlightTimer;
 
 function isSameChat(original, current) {
@@ -62,22 +63,120 @@ async function jumpToFloor() {
     highlightTimer = setTimeout(() => message.classList.remove(highlightClass), 2200);
 }
 
-function createJumpButton(variant, onClick) {
+function createJumpIcon() {
+    const icon = document.createElement('span');
+    icon.className = 'fa-solid fa-hashtag';
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+}
+
+function addMenuItem(onClick) {
+    const item = document.createElement('div');
+    item.className = 'list-group-item flex-container flexGap5';
+    item.setAttribute('role', 'button');
+    item.setAttribute('aria-haspopup', 'dialog');
+    item.tabIndex = 0;
+
+    const icon = createJumpIcon();
+    icon.classList.add('extensionsMenuExtensionButton');
+    const label = document.createElement('span');
+    label.textContent = '楼层跳转';
+    item.append(icon, label);
+    item.addEventListener('click', onClick);
+    item.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (!event.repeat) item.click();
+        }
+    });
+    document.getElementById('extensionsMenu')?.append(item);
+}
+
+function addFloatingButton(onClick) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.classList.add('st-floor-jump-button', variant);
+    button.className = 'st-floor-jump-floating';
+    button.title = '楼层跳转（可拖动）';
     button.setAttribute('aria-label', '楼层跳转');
     button.setAttribute('aria-haspopup', 'dialog');
-    button.addEventListener('click', onClick);
+    const icon = createJumpIcon();
+    button.append(icon);
+    document.body.append(button);
 
-    const icon = document.createElement('span');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = '#';
-    const label = document.createElement('span');
-    label.className = 'st-floor-jump-label';
-    label.textContent = '楼层跳转';
-    button.append(icon, label);
-    return button;
+    let position;
+    let gesture;
+    let suppressClick = false;
+
+    function place(x, y) {
+        const margin = 8;
+        const viewport = document.documentElement;
+        const maxX = viewport.clientWidth - button.offsetWidth - margin;
+        const maxY = viewport.clientHeight - button.offsetHeight - margin;
+        const left = Math.max(margin, Math.min(x, maxX));
+        const top = Math.max(margin, Math.min(y, maxY));
+        button.style.left = `${left}px`;
+        button.style.top = `${top}px`;
+        button.classList.add('st-floor-jump-positioned');
+        return { x: left, y: top };
+    }
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(positionKey));
+        if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) {
+            position = saved;
+            place(position.x, position.y);
+        }
+    } catch {
+        // Use the default position if storage is unavailable or invalid.
+    }
+
+    button.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || gesture) return;
+        suppressClick = false;
+        const { left, top } = button.getBoundingClientRect();
+        gesture = {
+            id: event.pointerId, x: event.clientX, y: event.clientY, left, top, moved: false,
+        };
+        button.setPointerCapture(event.pointerId);
+    });
+
+    window.addEventListener('pointermove', event => {
+        if (gesture?.id !== event.pointerId) return;
+        const dx = event.clientX - gesture.x;
+        const dy = event.clientY - gesture.y;
+        if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
+        gesture.moved = true;
+        button.classList.add('st-floor-jump-dragging');
+        position = place(gesture.left + dx, gesture.top + dy);
+    });
+
+    function finishDrag(event) {
+        if (gesture?.id !== event.pointerId) return;
+        const moved = gesture.moved;
+        const tapped = !moved && event.type === 'pointerup' && event.pointerType === 'touch';
+        suppressClick = moved || tapped;
+        gesture = undefined;
+        button.classList.remove('st-floor-jump-dragging');
+        if (tapped) onClick();
+        if (!moved) return;
+
+        try {
+            localStorage.setItem(positionKey, JSON.stringify(position));
+        } catch {
+            // The button remains draggable without storage.
+        }
+    }
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    button.addEventListener('lostpointercapture', finishDrag);
+    button.addEventListener('click', event => {
+        if (!suppressClick || (event.detail === 0 && !event.pointerType)) onClick();
+        suppressClick = false;
+    });
+    window.addEventListener('resize', () => {
+        if (position) place(position.x, position.y);
+    });
 }
 
 eventSource.on(eventTypes.APP_INITIALIZED, () => {
@@ -95,9 +194,6 @@ eventSource.on(eventTypes.APP_INITIALIZED, () => {
         }
     }
 
-    const menuButton = createJumpButton('st-floor-jump-menu', onClick);
-    document.getElementById('extensionsMenu')?.append(menuButton);
-    const floatingButton = createJumpButton('st-floor-jump-floating', onClick);
-    floatingButton.title = '楼层跳转';
-    document.body.append(floatingButton);
+    addMenuItem(onClick);
+    addFloatingButton(onClick);
 });

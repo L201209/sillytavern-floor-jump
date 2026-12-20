@@ -1,8 +1,51 @@
-#extensionsMenu .st-floor-jump-button {
-    width: 100%;
-    color: inherit;
+button.st-floor-jump-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid #718097;
+    border-radius: 0.5rem;
+    background: #242b38;
+    color: #f7f8fc;
     font: inherit;
-    text-align: start;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+button.st-floor-jump-button:hover {
+    background: #39465b;
+}
+
+button.st-floor-jump-button:focus-visible {
+    outline: 2px solid #ffd479;
+    outline-offset: -3px;
+}
+
+#extensionsMenu .st-floor-jump-menu {
+    width: 100%;
+}
+
+.st-floor-jump-floating {
+    position: fixed;
+    z-index: 31;
+    top: 50%;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    transform: translateY(-50%);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+@media (max-width: 600px) {
+    button.st-floor-jump-floating {
+        justify-content: center;
+        width: 44px;
+        min-height: 44px;
+        padding: 0;
+    }
+
+    .st-floor-jump-floating .st-floor-jump-label {
+        display: none;
+    }
 }
 
 #chat > .mes.st-floor-jump-highlight {

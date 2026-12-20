@@ -62,21 +62,42 @@ async function jumpToFloor() {
     highlightTimer = setTimeout(() => message.classList.remove(highlightClass), 2200);
 }
 
-eventSource.on(eventTypes.APP_INITIALIZED, () => {
+function createJumpButton(variant, onClick) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'list-group-item st-floor-jump-button';
-    button.textContent = '楼层跳转';
-    button.addEventListener('click', async () => {
-        button.disabled = true;
+    button.classList.add('st-floor-jump-button', variant);
+    button.setAttribute('aria-label', '楼层跳转');
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', onClick);
+
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '#';
+    const label = document.createElement('span');
+    label.className = 'st-floor-jump-label';
+    label.textContent = '楼层跳转';
+    button.append(icon, label);
+    return button;
+}
+
+eventSource.on(eventTypes.APP_INITIALIZED, () => {
+    let jumping = false;
+    async function onClick() {
+        if (jumping) return;
+        jumping = true;
         try {
             await jumpToFloor();
         } catch (error) {
             console.error('[楼层跳转]', error);
             toastr.error('楼层跳转失败，请重试。');
         } finally {
-            button.disabled = false;
+            jumping = false;
         }
-    });
-    document.getElementById('extensionsMenu').append(button);
+    }
+
+    const menuButton = createJumpButton('st-floor-jump-menu', onClick);
+    document.getElementById('extensionsMenu')?.append(menuButton);
+    const floatingButton = createJumpButton('st-floor-jump-floating', onClick);
+    floatingButton.title = '楼层跳转';
+    document.body.append(floatingButton);
 });
